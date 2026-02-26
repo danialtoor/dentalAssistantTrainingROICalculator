@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Real Cost of Onboarding — Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f0e0c;
+    --paper: #f5f0e8;
+    --cream: #ede8db;
+    --accent: #c8440a;
+    --accent-light: #f0673a;
+    --muted: #7a7268;
+    --border: #d4cfc4;
+    --success: #2a6b3c;
+    --success-bg: #e8f5ed;
+    --card-bg: #faf7f2;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 400;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.5;
+  }
+
+  .page-wrapper { max-width: 860px; margin: 0 auto; padding: 60px 24px 100px; }
+
+  .header { margin-bottom: 56px; border-bottom: 1px solid var(--border); padding-bottom: 40px; }
+
+  .eyebrow {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 16px;
+  }
+
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    line-height: 1.1; color: var(--ink); margin-bottom: 20px;
+  }
+
+  h1 em { font-style: italic; color: var(--accent); }
+
+  .header-sub { font-size: 16px; color: var(--muted); line-height: 1.7; max-width: 560px; font-weight: 300; }
+
+  .calculator-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+
+  @media (max-width: 640px) {
+    .calculator-grid { grid-template-columns: 1fr; }
+    .breakdown-grid { grid-template-columns: 1fr !important; }
+    .timeline-row { flex-direction: column; }
+    .cta-block { flex-direction: column; text-align: center; }
+  }
+
+  .panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 4px; padding: 32px; }
+
+  .panel-title {
+    font-family: 'DM Serif Display', serif; font-size: 18px;
+    margin-bottom: 28px; color: var(--ink);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .panel-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .field { margin-bottom: 24px; }
+  .field:last-child { margin-bottom: 0; }
+
+  label {
+    display: block; font-size: 12px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 8px;
+  }
+
+  .field-hint { font-size: 11px; color: var(--muted); margin-top: 5px; font-style: italic; font-weight: 300; }
+
+  input[type="range"] {
+    width: 100%; -webkit-appearance: none; appearance: none;
+    height: 3px; background: var(--border); border-radius: 2px;
+    outline: none; cursor: pointer; margin: 8px 0 4px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); cursor: pointer;
+    border: 3px solid var(--paper); box-shadow: 0 0 0 1px var(--accent);
+    transition: transform 0.15s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  .range-value { display: inline-block; font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--ink); min-width: 80px; }
+  .range-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .range-unit { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+  .results-panel { background: var(--ink); border-radius: 4px; padding: 32px; color: var(--paper); position: sticky; top: 24px; }
+  .results-title { font-family: 'DM Serif Display', serif; font-size: 18px; margin-bottom: 28px; color: var(--paper); opacity: 0.5; font-style: italic; }
+  .result-item { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .result-item:last-of-type { border-bottom: none; }
+  .result-label { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(245,240,232,0.45); margin-bottom: 6px; }
+  .result-value { font-family: 'DM Serif Display', serif; font-size: 2.2rem; color: var(--paper); line-height: 1; transition: all 0.3s ease; }
+  .result-value.highlight { color: var(--accent-light); }
+  .result-sub { font-size: 12px; color: rgba(245,240,232,0.45); margin-top: 5px; font-weight: 300; line-height: 1.5; }
+
+  .payoff-block { background: var(--accent); border-radius: 3px; padding: 20px 24px; margin-top: 24px; }
+  .payoff-label { font-size: 10px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,255,255,0.7); margin-bottom: 6px; }
+  .payoff-value { font-family: 'DM Serif Display', serif; font-size: 2.6rem; color: white; line-height: 1; }
+  .payoff-sub { font-size: 12px; color: rgba(255,255,255,0.65); margin-top: 8px; line-height: 1.5; }
+
+  /* SECTION SHARED */
+  .section-block { margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--border); }
+  .section-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .section-title { font-family: 'DM Serif Display', serif; font-size: 22px; margin-bottom: 6px; }
+  .section-sub { font-size: 14px; color: var(--muted); margin-bottom: 36px; font-weight: 300; }
+
+  /* TIMELINE */
+  .timeline-row { display: flex; gap: 16px; align-items: center; margin-bottom: 16px; }
+  .timeline-label { width: 120px; flex-shrink: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .timeline-bar-wrap { flex: 1; position: relative; height: 44px; background: var(--cream); border-radius: 3px; overflow: hidden; border: 1px solid var(--border); }
+  .timeline-bar { height: 100%; border-radius: 2px; display: flex; align-items: center; padding: 0 14px; font-size: 12px; font-weight: 600; color: white; white-space: nowrap; transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); min-width: 60px; }
+  .timeline-bar.traditional { background: #7a7268; }
+  .timeline-bar.platform { background: var(--accent); }
+
+  .timeline-savings { margin-top: 20px; background: var(--success-bg); border: 1px solid #b3d9be; border-radius: 4px; padding: 18px 24px; display: flex; align-items: center; gap: 16px; }
+  .savings-icon { font-size: 28px; }
+  .savings-text strong { display: block; font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--success); }
+  .savings-text span { font-size: 13px; color: var(--success); opacity: 0.8; font-weight: 300; }
+
+  /* WEEK GRID */
+  .week-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 8px; margin-top: 24px; }
+  .week-cell { aspect-ratio: 1; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; border: 1px solid var(--border); background: var(--card-bg); color: var(--muted); transition: all 0.4s; cursor: default; position: relative; }
+  .week-cell .wk-num { font-family: 'DM Serif Display', serif; font-size: 16px; color: var(--ink); line-height: 1; margin-bottom: 2px; }
+  .week-cell.suffering { background: #fff0eb; border-color: #f0c4b0; color: #c8440a; }
+  .week-cell.suffering .wk-num { color: var(--accent); }
+  .week-cell.saved { background: var(--success-bg); border-color: #b3d9be; color: var(--success); }
+  .week-cell.saved .wk-num { color: var(--success); }
+  .week-cell.neutral { background: var(--card-bg); opacity: 0.4; }
+  .week-cell:hover { transform: scale(1.1); z-index: 2; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+
+  .week-legend { display: flex; gap: 24px; margin-top: 16px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 12px; height: 12px; border-radius: 2px; }
+
+  /* BREAKDOWN */
+  .breakdown-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .breakdown-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 4px; padding: 24px; cursor: pointer; transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s; position: relative; }
+  .breakdown-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(15,14,12,0.08); }
+  .expand-hint { position: absolute; top: 12px; right: 14px; font-size: 10px; color: var(--muted); letter-spacing: 0.05em; opacity: 0; transition: opacity 0.2s; }
+  .breakdown-card:hover .expand-hint { opacity: 1; }
+  .bc-icon { font-size: 24px; margin-bottom: 12px; display: block; }
+  .bc-label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .bc-value { font-family: 'DM Serif Display', serif; font-size: 1.8rem; color: var(--ink); margin-bottom: 8px; transition: all 0.3s; }
+  .bc-desc { font-size: 12px; color: var(--muted); line-height: 1.6; font-weight: 300; }
+
+  /* NARRATIVE */
+  .narrative-card { background: var(--ink); border-radius: 4px; padding: 40px; color: var(--paper); position: relative; overflow: hidden; }
+  .narrative-card::before { content: '"'; position: absolute; top: -20px; left: 24px; font-family: 'DM Serif Display', serif; font-size: 180px; color: rgba(255,255,255,0.04); line-height: 1; pointer-events: none; }
+  .narrative-text { font-family: 'DM Serif Display', serif; font-size: clamp(1.1rem, 2.5vw, 1.4rem); line-height: 1.65; color: var(--paper); margin-bottom: 20px; position: relative; }
+  .narrative-text em { font-style: italic; color: var(--accent-light); }
+  .narrative-source { font-size: 12px; color: rgba(245,240,232,0.35); font-weight: 300; }
+
+  /* CTA */
+  .cta-block { margin-top: 56px; background: var(--cream); border: 1px solid var(--border); border-radius: 4px; padding: 40px; display: flex; justify-content: space-between; align-items: center; gap: 32px; }
+  .cta-text h3 { font-family: 'DM Serif Display', serif; font-size: 22px; margin-bottom: 8px; }
+  .cta-text p { font-size: 14px; color: var(--muted); font-weight: 300; line-height: 1.6; }
+  .cta-btn { background: var(--accent); color: white; border: none; padding: 14px 32px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0.05em; border-radius: 3px; cursor: pointer; white-space: nowrap; transition: background 0.2s, transform 0.15s; }
+  .cta-btn:hover { background: var(--accent-light); transform: translateY(-1px); }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,14,12,0.75); z-index: 200; align-items: center; justify-content: center; padding: 24px; backdrop-filter: blur(4px); }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--paper); border-radius: 6px; padding: 40px; max-width: 500px; width: 100%; position: relative; animation: modal-in 0.25s ease; }
+  @keyframes modal-in { from { opacity: 0; transform: scale(0.96) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+  .modal-close { position: absolute; top: 16px; right: 20px; background: none; border: none; font-size: 22px; cursor: pointer; color: var(--muted); line-height: 1; }
+  .modal-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .modal h2 { font-family: 'DM Serif Display', serif; font-size: 24px; margin-bottom: 16px; }
+  .modal p { font-size: 14px; color: var(--muted); line-height: 1.7; margin-bottom: 20px; font-weight: 300; }
+  .modal-summary { background: var(--cream); border-radius: 4px; padding: 20px; margin-bottom: 28px; }
+  .modal-summary-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 13px; }
+  .modal-summary-row:last-child { margin-bottom: 0; }
+  .modal-summary-row span:first-child { color: var(--muted); }
+  .modal-summary-row span:last-child { font-family: 'DM Serif Display', serif; font-size: 16px; color: var(--ink); }
+  .modal-summary-row.total span:last-child { color: var(--accent); font-size: 20px; }
+  .modal-input-group { margin-bottom: 16px; }
+  .modal-input-group label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 6px; }
+  .modal-input-group input { width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 3px; background: white; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--ink); outline: none; transition: border-color 0.2s; }
+  .modal-input-group input:focus { border-color: var(--accent); }
+  .modal-submit { width: 100%; background: var(--accent); color: white; border: none; padding: 14px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; border-radius: 3px; cursor: pointer; transition: background 0.2s; }
+  .modal-submit:hover { background: var(--accent-light); }
+  .modal-disclaimer { font-size: 11px; color: var(--muted); text-align: center; margin-top: 12px; font-style: italic; }
+
+  .assumptions { margin-top: 32px; font-size: 11px; color: var(--muted); line-height: 1.8; font-style: italic; border-top: 1px solid var(--border); padding-top: 20px; }
+
+  @keyframes pulse-in { 0% { opacity: 0.4; transform: translateY(4px); } 100% { opacity: 1; transform: translateY(0); } }
+  .animating { animation: pulse-in 0.25s ease forwards; }
+</style>
+</head>
+<body>
+<div class="page-wrapper">
+
+  <div class="header">
+    <div class="eyebrow">The Onboarding Cost Calculator</div>
+    <h1>What is a slow start <em>actually</em> costing you?</h1>
+    <p class="header-sub">Not lost revenue on paper — lost time, extended days, and procedures that run twice as long. Set your numbers and see the real picture.</p>
+  </div>
+
+  <!-- CALCULATOR -->
+  <div class="calculator-grid">
+    <div class="panel">
+      <div class="panel-title">Your Practice</div>
+
+      <div class="field">
+        <label>Patients per day</label>
+        <div class="range-row"><span class="range-value" id="val-patients">14</span><span class="range-unit">patients</span></div>
+        <input type="range" id="patients" min="6" max="30" value="14" step="1">
+        <div class="field-hint">Average patients on a full schedule day</div>
+      </div>
+
+      <div class="field">
+        <label>Average procedure revenue</label>
+        <div class="range-row"><span class="range-value" id="val-revenue">$380</span><span class="range-unit">per patient</span></div>
+        <input type="range" id="revenue" min="150" max="800" value="380" step="10">
+        <div class="field-hint">Blended average across your typical procedure mix</div>
+      </div>
+
+      <div class="field">
+        <label>Daily overrun with new hire</label>
+        <div class="range-row"><span class="range-value" id="val-overrun">35</span><span class="range-unit">min extra / day</span></div>
+        <input type="range" id="overrun" min="10" max="120" value="35" step="5">
+        <div class="field-hint">Extra time added due to fetching instruments, re-explaining, slower setups</div>
+      </div>
+
+      <div class="field">
+        <label>Your hourly value</label>
+        <div class="range-row"><span class="range-value" id="val-hourly">$450</span><span class="range-unit">/ hour</span></div>
+        <input type="range" id="hourly" min="100" max="1200" value="450" step="25">
+        <div class="field-hint">What your chair time is actually worth</div>
+      </div>
+
+      <div class="field">
+        <label>Traditional onboarding</label>
+        <div class="range-row"><span class="range-value" id="val-weeks-old">8</span><span class="range-unit">weeks</span></div>
+        <input type="range" id="weeks-old" min="4" max="16" value="8" step="1">
+        <div class="field-hint">Weeks until a new hire works without supervision</div>
+      </div>
+
+      <div class="field">
+        <label>With our platform</label>
+        <div class="range-row"><span class="range-value" id="val-weeks-new">3</span><span class="range-unit">weeks</span></div>
+        <input type="range" id="weeks-new" min="1" max="8" value="3" step="1">
+        <div class="field-hint">Conservative estimate — adjust to your preference</div>
+      </div>
+    </div>
+
+    <div class="results-panel">
+      <div class="results-title">Your numbers</div>
+      <div class="result-item">
+        <div class="result-label">Extra hours you work</div>
+        <div class="result-value" id="res-hours">—</div>
+        <div class="result-sub">staying late, doing tasks below your pay grade</div>
+      </div>
+      <div class="result-item">
+        <div class="result-label">Value of your lost time</div>
+        <div class="result-value highlight" id="res-time-cost">—</div>
+        <div class="result-sub">at your hourly chair-side rate</div>
+      </div>
+      <div class="result-item">
+        <div class="result-label">Patients you couldn't fit</div>
+        <div class="result-value" id="res-patients-lost">—</div>
+        <div class="result-sub" id="res-patients-sub">—</div>
+      </div>
+      <div class="payoff-block">
+        <div class="payoff-label">Weeks saved per hire</div>
+        <div class="payoff-value" id="res-weeks-saved">—</div>
+        <div class="payoff-sub" id="res-payoff-sub">Our platform costs $499.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIMELINE VISUAL -->
+  <div class="section-block">
+    <div class="section-eyebrow">Side by Side</div>
+    <div class="section-title">Your two paths</div>
+    <p class="section-sub">How long the burden lasts — and when it ends.</p>
+
+    <div class="timeline-row">
+      <div class="timeline-label">Traditional</div>
+      <div class="timeline-bar-wrap">
+        <div class="timeline-bar traditional" id="bar-traditional">
+          <span id="bar-traditional-label">8 weeks of overrun</span>
+        </div>
+      </div>
+    </div>
+    <div class="timeline-row">
+      <div class="timeline-label">Our Platform</div>
+      <div class="timeline-bar-wrap">
+        <div class="timeline-bar platform" id="bar-platform">
+          <span id="bar-platform-label">3 weeks</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="timeline-savings">
+      <div class="savings-icon">🗓</div>
+      <div class="savings-text">
+        <strong id="savings-strong">5 weeks back</strong>
+        <span id="savings-span">Your assistant is fully independent while the traditional hire is still being supervised.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- WEEK BY WEEK GRID -->
+  <div class="section-block">
+    <div class="section-eyebrow">Week by Week</div>
+    <div class="section-title">Every red square is a week you're absorbing the load</div>
+    <p class="section-sub">Green squares are weeks you get back. Hover over any square to see what it means.</p>
+    <div class="week-grid" id="week-grid"></div>
+    <div class="week-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#f0c4b0;"></div><span>Both paths still in training</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:#b3d9be;"></div><span>Weeks saved — your assistant is already independent</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--border); opacity:0.5;"></div><span>Both assistants fully independent</span></div>
+    </div>
+  </div>
+
+  <!-- BREAKDOWN CARDS -->
+  <div class="section-block">
+    <div class="section-eyebrow">Where It Goes</div>
+    <div class="section-title">Three costs that never show up as a line item</div>
+    <p class="section-sub">Click any card to see the breakdown behind your numbers.</p>
+    <div class="breakdown-grid">
+      <div class="breakdown-card" onclick="openDetail('days')">
+        <span class="expand-hint">click for detail</span>
+        <span class="bc-icon">⏱</span>
+        <div class="bc-label">Extended days</div>
+        <div class="bc-value" id="bc-days">—</div>
+        <div class="bc-desc">Days you stay late because procedures ran long. Each one is time you don't get back.</div>
+      </div>
+      <div class="breakdown-card" onclick="openDetail('interrupts')">
+        <span class="expand-hint">click for detail</span>
+        <span class="bc-icon">🔄</span>
+        <div class="bc-label">Mid-procedure interruptions</div>
+        <div class="bc-value" id="bc-interrupts">—</div>
+        <div class="bc-desc">Times you stop treating a patient to redirect, re-explain, or fetch something yourself.</div>
+      </div>
+      <div class="breakdown-card" onclick="openDetail('cognitive')">
+        <span class="expand-hint">click for detail</span>
+        <span class="bc-icon">🧠</span>
+        <div class="bc-label">Cognitive load days</div>
+        <div class="bc-value" id="bc-cognitive">—</div>
+        <div class="bc-desc">Days doing two jobs at once — treating patients and training simultaneously. This is the burnout driver.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NARRATIVE -->
+  <div class="section-block">
+    <div class="narrative-card">
+      <p class="narrative-text" id="narrative-text">Adjust the sliders above — your practice's story appears here.</p>
+      <div class="narrative-source">Generated from your inputs — not a generic estimate</div>
+    </div>
+  </div>
+
+  <!-- CTA -->
+  <div class="cta-block">
+    <div class="cta-text">
+      <h3>See it working in a real practice</h3>
+      <p>Get your personalized breakdown sent to your inbox — plus a 4-minute demo of the platform.</p>
+    </div>
+    <button class="cta-btn" onclick="openCTAModal()">Get My Report →</button>
+  </div>
+
+  <div class="assumptions">
+    Assumptions: Procedure overrun reflects chair-side time added per day when an untrained assistant requires direction, instrument retrieval, and repeated instruction. Patient capacity loss estimated at 1 patient per 30 minutes of schedule overrun. Cognitive load days reflect the full traditional onboarding period. These are conservative estimates — actual impact varies by practice type and volume. Platform onboarding time of 3 weeks is a target based on mastery-gated methodology; individual results will vary.
+  </div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalOverlay(event)">
+  <div class="modal" id="modal-box">
+    <button class="modal-close" onclick="document.getElementById('modal-overlay').classList.remove('open')">×</button>
+    <div class="modal-eyebrow" id="modal-eyebrow">Detail</div>
+    <h2 id="modal-title">—</h2>
+    <p id="modal-body">—</p>
+    <div class="modal-summary" id="modal-summary"></div>
+    <div id="modal-form-section">
+      <div class="modal-input-group">
+        <label>Your name</label>
+        <input type="text" id="modal-name" placeholder="Dr. Smith">
+      </div>
+      <div class="modal-input-group">
+        <label>Your email</label>
+        <input type="email" id="modal-email" placeholder="you@yourpractice.com">
+      </div>
+      <button class="modal-submit" onclick="submitModal()">Send Me the Full Report →</button>
+      <div class="modal-disclaimer">No spam. Just your numbers and a demo link.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const inputs = {
+    patients: document.getElementById('patients'),
+    revenue:  document.getElementById('revenue'),
+    overrun:  document.getElementById('overrun'),
+    hourly:   document.getElementById('hourly'),
+    weeksOld: document.getElementById('weeks-old'),
+    weeksNew: document.getElementById('weeks-new'),
+  }
+
+  const displays = {
+    patients: document.getElementById('val-patients'),
+    revenue:  document.getElementById('val-revenue'),
+    overrun:  document.getElementById('val-overrun'),
+    hourly:   document.getElementById('val-hourly'),
+    weeksOld: document.getElementById('val-weeks-old'),
+    weeksNew: document.getElementById('val-weeks-new'),
+  }
+
+  let lastCalc = {}
+
+  function fmtDollars(n) { return '$' + Math.round(n).toLocaleString() }
+
+  function animateEl(id) {
+    const el = document.getElementById(id)
+    if (!el) return
+    el.classList.remove('animating')
+    void el.offsetWidth
+    el.classList.add('animating')
+  }
+
+  function calculate() {
+    const patients    = parseInt(inputs.patients.value)
+    const revenue     = parseInt(inputs.revenue.value)
+    const overrunMins = parseInt(inputs.overrun.value)
+    const hourly      = parseInt(inputs.hourly.value)
+    const weeksOld    = parseInt(inputs.weeksOld.value)
+    let   weeksNew    = parseInt(inputs.weeksNew.value)
+
+    if (weeksNew >= weeksOld) {
+      weeksNew = weeksOld - 1
+      inputs.weeksNew.value = weeksNew
+      displays.weeksNew.textContent = weeksNew
+    }
+
+    const weeksSaved        = weeksOld - weeksNew
+    const workingDays       = weeksOld * 5
+    const extraHoursTotal   = (overrunMins / 60) * workingDays
+    const timeCost          = extraHoursTotal * hourly
+    const patientsLostPerDay = Math.floor(overrunMins / 30)
+    const totalPatientsLost  = patientsLostPerDay * workingDays
+    const interruptions      = workingDays * Math.round(overrunMins / 8)
+    const savedTimeCost      = weeksSaved * 5 * (overrunMins / 60) * hourly
+
+    lastCalc = { patients, revenue, overrunMins, hourly, weeksOld, weeksNew, weeksSaved, workingDays, extraHoursTotal, timeCost, totalPatientsLost, interruptions, savedTimeCost }
+
+    // Results panel
+    document.getElementById('res-hours').textContent         = Math.round(extraHoursTotal) + ' hrs'
+    document.getElementById('res-time-cost').textContent     = fmtDollars(timeCost)
+    document.getElementById('res-patients-lost').textContent = totalPatientsLost + ' patients'
+    document.getElementById('res-patients-sub').textContent  = `~${fmtDollars(totalPatientsLost * revenue)} in appointments that couldn't be fully accommodated`
+    document.getElementById('res-weeks-saved').textContent   = weeksSaved + (weeksSaved === 1 ? ' week' : ' weeks')
+    document.getElementById('res-payoff-sub').textContent    = `That's ${fmtDollars(savedTimeCost)} worth of your time back, for $499.`
+
+    // Breakdown cards
+    document.getElementById('bc-days').textContent       = workingDays + ' days'
+    document.getElementById('bc-interrupts').textContent = interruptions + '+'
+    document.getElementById('bc-cognitive').textContent  = workingDays + ' days'
+
+    // Timeline bars
+    const maxWeeks = 16
+    document.getElementById('bar-traditional').style.width = ((weeksOld / maxWeeks) * 100) + '%'
+    document.getElementById('bar-platform').style.width    = ((weeksNew / maxWeeks) * 100) + '%'
+    document.getElementById('bar-traditional-label').textContent = weeksOld + ' weeks of overrun'
+    document.getElementById('bar-platform-label').textContent    = weeksNew + (weeksNew === 1 ? ' week' : ' weeks')
+    document.getElementById('savings-strong').textContent = weeksSaved + (weeksSaved === 1 ? ' week back' : ' weeks back')
+    document.getElementById('savings-span').textContent   = `Your assistant is independent by week ${weeksNew}. The traditional hire needs ${weeksOld - weeksNew} more week${weeksSaved > 1 ? 's' : ''} of supervision.`
+
+    // Week grid
+    buildWeekGrid(weeksOld, weeksNew)
+
+    // Narrative
+    buildNarrative(extraHoursTotal, timeCost, weeksSaved, weeksOld, weeksNew, overrunMins, interruptions, hourly)
+
+    ;['res-hours','res-time-cost','res-patients-lost','res-weeks-saved'].forEach(animateEl)
+  }
+
+  function buildWeekGrid(weeksOld, weeksNew) {
+    const grid = document.getElementById('week-grid')
+    grid.innerHTML = ''
+    const totalShow = Math.max(weeksOld, 10)
+
+    for (let i = 1; i <= totalShow; i++) {
+      const cell = document.createElement('div')
+      cell.className = 'week-cell'
+
+      if (i <= weeksNew) {
+        cell.classList.add('suffering')
+        cell.title = `Week ${i}: Both paths — still in training`
+      } else if (i <= weeksOld) {
+        cell.classList.add('saved')
+        cell.title = `Week ${i}: Saved — your platform-trained assistant is already independent`
+      } else {
+        cell.classList.add('neutral')
+        cell.title = `Week ${i}: Both assistants are fully independent`
+      }
+
+      cell.innerHTML = `<span class="wk-num">${i}</span><span>wk</span>`
+      grid.appendChild(cell)
+    }
+  }
+
+  function buildNarrative(extraHours, timeCost, weeksSaved, weeksOld, weeksNew, overrunMins, interruptions, hourly) {
+    const overrunFormatted = overrunMins >= 60
+      ? (Math.round(overrunMins / 60 * 10) / 10) + ' hours'
+      : overrunMins + ' minutes'
+
+    document.getElementById('narrative-text').innerHTML =
+      `Over the next <em>${weeksOld} weeks</em> with a traditionally onboarded assistant, your day runs <em>${overrunFormatted} longer</em> — every single day. You absorb <em>${Math.round(extraHours)} hours</em> of extra time fetching instruments, repeating yourself, and doing tasks below your pay grade. At your rate, that time is worth <em>${fmtDollars(timeCost)}</em>. With our platform, your assistant is chair-ready by week <em>${weeksNew}</em> — and you get <em>${weeksSaved} week${weeksSaved > 1 ? 's' : ''} of your schedule back</em>.`
+  }
+
+  // Detail card content
+  const detailContent = {
+    days: {
+      eyebrow: 'Cost #1',
+      title: 'Extended days',
+      body: `Every day your new assistant isn't fully trained, your schedule runs longer. An extra 35 minutes a day, five days a week, for eight weeks is nearly 24 hours of your life. That's three full workdays spent staying late — time that doesn't show up on any invoice but absolutely comes out of your life.`,
+      getSummary: (c) => `
+        <div class="modal-summary-row"><span>Traditional onboarding period</span><span>${c.weeksOld} weeks (${c.workingDays} days)</span></div>
+        <div class="modal-summary-row"><span>Daily overrun</span><span>${c.overrunMins} min</span></div>
+        <div class="modal-summary-row total"><span>Total extra time absorbed</span><span>${Math.round(c.extraHoursTotal)} hrs</span></div>
+      `
+    },
+    interrupts: {
+      eyebrow: 'Cost #2',
+      title: 'Mid-procedure interruptions',
+      body: `Every time you stop to redirect your assistant — to explain what instrument you need, correct a setup error, or fetch something yourself — you break clinical focus. These interruptions slow the procedure, extend chair time, and subtly affect the patient experience. Over a full onboarding period they number in the hundreds.`,
+      getSummary: (c) => `
+        <div class="modal-summary-row"><span>Estimated interruptions per day</span><span>${Math.round(c.overrunMins / 8)}+</span></div>
+        <div class="modal-summary-row"><span>Working days in onboarding period</span><span>${c.workingDays}</span></div>
+        <div class="modal-summary-row total"><span>Total interruption events</span><span>${c.interruptions}+</span></div>
+      `
+    },
+    cognitive: {
+      eyebrow: 'Cost #3',
+      title: 'Cognitive load',
+      body: `This is the one that causes burnout. Treating patients is cognitively demanding on its own. Simultaneously managing an undertrained assistant — anticipating their gaps, correcting in real time, deciding what to explain and when — doubles the mental weight of every single procedure. It's exhausting in a way that never shows up in your production numbers.`,
+      getSummary: (c) => `
+        <div class="modal-summary-row"><span>Days doing two jobs at once</span><span>${c.workingDays}</span></div>
+        <div class="modal-summary-row"><span>Value of your time at ${fmtDollars(c.hourly)}/hr</span><span>${fmtDollars(c.timeCost)}</span></div>
+        <div class="modal-summary-row total"><span>Weeks eliminated with platform</span><span>${c.weeksSaved} weeks</span></div>
+      `
+    }
+  }
+
+  function openDetail(type) {
+    const content = detailContent[type]
+    document.getElementById('modal-eyebrow').textContent = content.eyebrow
+    document.getElementById('modal-title').textContent   = content.title
+    document.getElementById('modal-body').textContent    = content.body
+    document.getElementById('modal-summary').innerHTML   = content.getSummary(lastCalc)
+    document.getElementById('modal-form-section').style.display = 'block'
+    document.getElementById('modal-overlay').classList.add('open')
+  }
+
+  function openCTAModal() {
+    document.getElementById('modal-eyebrow').textContent = 'Your Report'
+    document.getElementById('modal-title').textContent   = 'Your personalized breakdown'
+    document.getElementById('modal-body').textContent    = "Based on your inputs, here's what onboarding is costing your practice right now. Enter your email and we'll send the full breakdown plus a demo link."
+    const c = lastCalc
+    document.getElementById('modal-summary').innerHTML = `
+      <div class="modal-summary-row"><span>Extra hours per onboarding</span><span>${Math.round(c.extraHoursTotal)} hrs</span></div>
+      <div class="modal-summary-row"><span>Value of that time</span><span>${fmtDollars(c.timeCost)}</span></div>
+      <div class="modal-summary-row"><span>Weeks saved with platform</span><span>${c.weeksSaved} weeks</span></div>
+      <div class="modal-summary-row total"><span>Platform cost per hire</span><span>$499</span></div>
+    `
+    document.getElementById('modal-form-section').style.display = 'block'
+    document.getElementById('modal-overlay').classList.add('open')
+  }
+
+  function closeModalOverlay(event) {
+    if (event.target === document.getElementById('modal-overlay')) {
+      document.getElementById('modal-overlay').classList.remove('open')
+    }
+  }
+
+  function submitModal() {
+    const email = document.getElementById('modal-email').value.trim()
+    if (!email) { document.getElementById('modal-email').focus(); return }
+    document.getElementById('modal-box').innerHTML = `
+      <div style="text-align:center; padding: 24px 0">
+        <div style="font-size:52px; margin-bottom:16px">✓</div>
+        <div style="font-family:'DM Serif Display',serif; font-size:26px; margin-bottom:12px; color:var(--ink)">You're on the list</div>
+        <p style="color:var(--muted); font-size:14px; font-weight:300; line-height:1.8; max-width:320px; margin:0 auto 24px">
+          We'll send your personalized report and demo link to <strong style="color:var(--ink)">${email}</strong> within a few hours.
+        </p>
+        <button onclick="document.getElementById('modal-overlay').classList.remove('open')"
+          style="background:var(--accent);color:white;border:none;padding:13px 28px;border-radius:3px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer">
+          Close
+        </button>
+      </div>
+    `
+  }
+
+  // Bind sliders
+  Object.entries(inputs).forEach(([key, el]) => {
+    el.addEventListener('input', () => {
+      const val = el.value
+      const display = displays[key]
+      if (key === 'revenue' || key === 'hourly') display.textContent = '$' + val
+      else display.textContent = val
+      calculate()
+    })
+  })
+
+  calculate()
+</script>
+</body>
+</html>
